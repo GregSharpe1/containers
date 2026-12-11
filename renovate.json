@@ -25,7 +25,8 @@
         "helm/helm",
         "kubernetes-sigs/kustomize",
         "jqlang/jq",
-        "astral-sh/uv"
+        "astral-sh/uv",
+        "siderolabs/talos"
       ],
       "labels": ["hermes-agent"]
     },
@@ -107,6 +108,16 @@
       ],
       "datasourceTemplate": "github-tags",
       "depNameTemplate": "tfutils/tfenv",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
+      "fileMatch": ["(^|/)Dockerfile$"],
+      "matchStrings": [
+        "# renovate: datasource=github-releases depName=siderolabs/talos\\nARG TALOSCTL_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "siderolabs/talos",
       "versioningTemplate": "semver-coerced"
     }
   ]

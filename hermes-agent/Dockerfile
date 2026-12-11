@@ -14,6 +14,8 @@ ARG JQ_VERSION=1.8.2
 ARG UV_VERSION=0.13.8
 # renovate: datasource=github-tags depName=tfutils/tfenv
 ARG TFENV_VERSION=3.2.2
+# renovate: datasource=github-releases depName=siderolabs/talos
+ARG TALOSCTL_VERSION=1.11.5
 ARG TARGETARCH
 
 RUN apk add --no-cache ca-certificates curl git tar && \
@@ -23,6 +25,7 @@ RUN apk add --no-cache ca-certificates curl git tar && \
       *) printf 'Unsupported TARGETARCH: %s\n' "${TARGETARCH}" >&2; exit 1 ;; \
     esac && \
     uv_dir="uv-${uv_arch}" && \
+    talosctl_asset="talosctl-linux-${TARGETARCH}" && \
     gh_archive="gh_${GH_VERSION}_linux_${gh_arch}.tar.gz" && \
     helm_archive="helm-v${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" && \
     kustomize_archive="kustomize_v${KUSTOMIZE_VERSION}_linux_${TARGETARCH}.tar.gz" && \
@@ -32,6 +35,10 @@ RUN apk add --no-cache ca-certificates curl git tar && \
     curl -fsSL -o /tmp/kubectl.sha256 "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl.sha256" && \
     printf '%s  %s\n' "$(cat /tmp/kubectl.sha256)" /tmp/kubectl | sha256sum -c - && \
     install -m 0755 /tmp/kubectl /usr/local/bin/kubectl && \
+    curl -fsSL -o "/tmp/${talosctl_asset}" "https://github.com/siderolabs/talos/releases/download/v${TALOSCTL_VERSION}/${talosctl_asset}" && \
+    curl -fsSL -o /tmp/talosctl_checksums.txt "https://github.com/siderolabs/talos/releases/download/v${TALOSCTL_VERSION}/sha256sum.txt" && \
+    grep "  ${talosctl_asset}$" /tmp/talosctl_checksums.txt | sed "s#  ${talosctl_asset}#  /tmp/${talosctl_asset}#" | sha256sum -c - && \
+    install -m 0755 "/tmp/${talosctl_asset}" /usr/local/bin/talosctl && \
     curl -fsSL -o "/tmp/${gh_archive}" "https://github.com/cli/cli/releases/download/v${GH_VERSION}/${gh_archive}" && \
     curl -fsSL -o /tmp/gh_checksums.txt "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt" && \
     grep "  ${gh_archive}$" /tmp/gh_checksums.txt | sed "s#  ${gh_archive}#  /tmp/${gh_archive}#" | sha256sum -c - && \
@@ -65,6 +72,7 @@ FROM ghcr.io/gregsharpe-bot/hermes-agent:ce27d2963e5c25b79c125f036fa33a3d8fafaed
 ENV TFENV_ROOT=/opt/tfenv
 
 COPY --from=tooling-downloader /usr/local/bin/kubectl /usr/local/bin/kubectl
+COPY --from=tooling-downloader /usr/local/bin/talosctl /usr/local/bin/talosctl
 COPY --from=tooling-downloader /usr/local/bin/gh /usr/local/bin/gh
 COPY --from=tooling-downloader /usr/local/bin/helm /usr/local/bin/helm
 COPY --from=tooling-downloader /usr/local/bin/kustomize /usr/local/bin/kustomize
@@ -75,6 +83,7 @@ COPY --from=tooling-downloader /opt/tfenv /opt/tfenv
 RUN ln -s /opt/tfenv/bin/tfenv /usr/local/bin/tfenv && \
     hermes --help >/dev/null && \
     kubectl version --client=true >/dev/null && \
+    talosctl version --client >/dev/null && \
     gh --version >/dev/null && \
     helm version --short >/dev/null && \
     kustomize version >/dev/null && \
